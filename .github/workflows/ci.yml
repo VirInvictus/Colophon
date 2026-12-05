@@ -56,7 +56,7 @@ jobs:
       # EmbarkStudios/cargo-deny-action v2 (the cargo-deny authors' own
       # action): RustSec advisories against every locked crate, including
       # the bundled sqlite and vendored lua. Advisories only; see deny.toml.
-      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa
         with:
           command: check advisories
 
