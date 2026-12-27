@@ -933,3 +933,10 @@ Slop-reader: no AI-slop in substance anywhere (patchnotes among the best release
   screenshot slots prep rides the lane); the Phase 6e hands-on pass
   stays Brandon's. GitHub social preview: composed from logo.svg, one
   manual upload left (Settings -> Social preview).
+
+### Issue sweep 2026-12-27
+
+- [x] **#12, sidecars read without running them (v2.6.3).** The `mlua` VM
+      ran each sidecar with no time or memory limit. `luatable.rs` parses
+      KOReader's table literals as data under fixed limits, `mlua` is gone,
+      and a refused sidecar is named on the book's page.

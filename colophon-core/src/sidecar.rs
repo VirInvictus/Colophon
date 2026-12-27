@@ -4,15 +4,49 @@
 //! only source of one, alongside `percent_finished` and the
 //! `partial_md5_checksum` that joins back to `book.md5`.
 //!
-//! The chunk is arbitrary user data (highlight text, notes), so it runs in a
-//! locked-down `mlua` VM: no standard library (`StdLib::NONE`, hence no
-//! `os`/`io`/`require`), text chunks only (never precompiled bytecode), and
-//! invalid UTF-8 is repaired lossily rather than dropping the whole file.
+//! The file is untrusted (it holds highlight text and notes, and the user
+//! can pick any `.lua`), so it is read as data and never run: `luatable`
+//! accepts only the table literals KOReader writes, within fixed limits.
+//! Invalid UTF-8 is repaired lossily rather than dropping the whole file.
 
+use std::fmt;
+use std::fs::File;
+use std::io::{self, Read};
 use std::path::Path;
 
-use anyhow::{Context, Result};
-use mlua::{ChunkMode, Lua, LuaOptions, StdLib, Table};
+use crate::luatable::{self, MAX_BYTES, Table, TableError, Value};
+
+/// Why a sidecar was refused. Messages carry no path and no file content.
+#[derive(Debug)]
+pub enum SidecarError {
+    /// The file couldn't be opened or read.
+    Io(io::Error),
+    /// A folder, pipe, or device rather than a regular file.
+    NotAFile,
+    /// The table itself was refused.
+    Table(TableError),
+    /// A field Colophon relies on holds the wrong kind of value.
+    WrongType(&'static str),
+}
+
+impl fmt::Display for SidecarError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(e) => write!(f, "{e}"),
+            Self::NotAFile => write!(f, "not a regular file"),
+            Self::Table(e) => write!(f, "{e}"),
+            Self::WrongType(field) => write!(f, "unexpected value for {field}"),
+        }
+    }
+}
+
+impl std::error::Error for SidecarError {}
+
+impl From<TableError> for SidecarError {
+    fn from(e: TableError) -> Self {
+        Self::Table(e)
+    }
+}
 
 /// The user-declared reading status from the sidecar's `summary.status`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,32 +116,42 @@ pub struct SidecarMeta {
     pub annotations: Vec<Annotation>,
 }
 
-/// Parses a sidecar from raw bytes (a Lua `return { ... }` chunk).
-pub fn parse_sidecar_bytes(bytes: &[u8]) -> Result<SidecarMeta> {
-    // KOReader can truncate highlight text mid-multibyte-character; repair
-    // rather than reject the file (KoShelf does the same).
-    let text = String::from_utf8_lossy(bytes);
-    // mlua's error type is not Send + Sync, so it can't flow through anyhow's
-    // `?`; keep the VM work in its own mlua::Result and stringify at the edge.
-    eval_sidecar(&text).map_err(|e| anyhow::anyhow!("parsing sidecar: {e}"))
+/// Reads one optional field, telling absent apart from the wrong type.
+fn field<T>(
+    table: &Table,
+    name: &'static str,
+    read: impl Fn(&Value) -> Option<T>,
+) -> Result<Option<T>, SidecarError> {
+    table
+        .get(name)
+        .map(|v| read(v).ok_or(SidecarError::WrongType(name)))
+        .transpose()
 }
 
-fn eval_sidecar(text: &str) -> mlua::Result<SidecarMeta> {
-    let lua = Lua::new_with(StdLib::NONE, LuaOptions::default())?;
-    let table: Table = lua.load(text).set_mode(ChunkMode::Text).eval()?;
-    let partial_md5 = table.get::<Option<String>>("partial_md5_checksum")?;
-    let percent_finished = table.get::<Option<f64>>("percent_finished")?;
-    let status = match table.get::<Option<Table>>("summary")? {
-        Some(summary) => summary
-            .get::<Option<String>>("status")?
-            .map(|s| ReadStatus::parse(&s)),
+/// Parses a sidecar from raw bytes (a Lua `return { ... }` file).
+pub fn parse_sidecar_bytes(bytes: &[u8]) -> Result<SidecarMeta, SidecarError> {
+    let table = luatable::parse(bytes)?;
+    let partial_md5 = field(&table, "partial_md5_checksum", Value::as_text)?;
+    let percent_finished = field(&table, "percent_finished", Value::as_f64)?;
+    let status = match table.get("summary") {
+        Some(summary) => {
+            let summary = summary
+                .as_table()
+                .ok_or(SidecarError::WrongType("summary"))?;
+            field(summary, "status", Value::as_text)?.map(|s| ReadStatus::parse(&s))
+        }
         None => None,
     };
     // Annotations carry a per-book page count that may differ from the
     // current pagination, so rescale each to a fraction of the book.
-    let doc_pages = table.get::<Option<i64>>("doc_pages")?.filter(|&p| p > 0);
-    let annotations = match (doc_pages, table.get::<Option<Table>>("annotations")?) {
-        (Some(pages), Some(arr)) => parse_annotations(arr, pages)?,
+    let doc_pages = field(&table, "doc_pages", Value::as_i64)?.filter(|&p| p > 0);
+    let annotations = match (doc_pages, table.get("annotations")) {
+        (Some(pages), Some(list)) => {
+            let list = list
+                .as_table()
+                .ok_or(SidecarError::WrongType("annotations"))?;
+            parse_annotations(list, pages)?
+        }
         _ => Vec::new(),
     };
     Ok(SidecarMeta {
@@ -118,16 +162,18 @@ fn eval_sidecar(text: &str) -> mlua::Result<SidecarMeta> {
     })
 }
 
-fn parse_annotations(arr: Table, doc_pages: i64) -> mlua::Result<Vec<Annotation>> {
+fn parse_annotations(list: &Table, doc_pages: i64) -> Result<Vec<Annotation>, SidecarError> {
     let mut out = Vec::new();
-    for item in arr.sequence_values::<Table>() {
-        let a = item?;
-        let Some(pageno) = a.get::<Option<i64>>("pageno")? else {
+    for item in list.items().values() {
+        let a = item
+            .as_table()
+            .ok_or(SidecarError::WrongType("annotations"))?;
+        let Some(pageno) = field(a, "pageno", Value::as_i64)? else {
             continue;
         };
-        let note = a.get::<Option<String>>("note")?;
-        let text = a.get::<Option<String>>("text")?;
-        let drawer = a.get::<Option<String>>("drawer")?;
+        let note = field(a, "note", Value::as_text)?;
+        let text = field(a, "text", Value::as_text)?;
+        let drawer = field(a, "drawer", Value::as_text)?;
         // getBookmarkType precedence: note wins, then highlight, else bookmark.
         let kind = if note.as_deref().is_some_and(|n| !n.is_empty()) {
             AnnotationKind::Note
@@ -148,11 +194,26 @@ fn parse_annotations(arr: Table, doc_pages: i64) -> mlua::Result<Vec<Annotation>
     Ok(out)
 }
 
+/// Reads a sidecar's bytes, never more than [`MAX_BYTES`]. A pipe or device
+/// is refused before it is opened, since opening one can block.
+pub fn read_sidecar_file(path: &Path) -> Result<Vec<u8>, SidecarError> {
+    let meta = std::fs::metadata(path).map_err(SidecarError::Io)?;
+    if !meta.is_file() {
+        return Err(SidecarError::NotAFile);
+    }
+    let mut bytes = Vec::new();
+    File::open(path)
+        .and_then(|f| f.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes))
+        .map_err(SidecarError::Io)?;
+    if bytes.len() > MAX_BYTES {
+        return Err(TableError::TooLarge.into());
+    }
+    Ok(bytes)
+}
+
 /// Parses a single `<book>.sdr/metadata.*.lua` file.
-pub fn parse_sidecar_file(path: &Path) -> Result<SidecarMeta> {
-    let bytes =
-        std::fs::read(path).with_context(|| format!("reading sidecar {}", path.display()))?;
-    parse_sidecar_bytes(&bytes)
+pub fn parse_sidecar_file(path: &Path) -> Result<SidecarMeta, SidecarError> {
+    parse_sidecar_bytes(&read_sidecar_file(path)?)
 }
 
 #[cfg(test)]
@@ -255,6 +316,51 @@ mod tests {
         assert_eq!(mk("dnf"), ReadStatus::Other("dnf".into()));
         assert!(!ReadStatus::Reading.is_finished());
         assert!(ReadStatus::Complete.is_finished());
+    }
+
+    #[test]
+    fn a_wrong_typed_field_is_refused_by_name() {
+        for (chunk, name) in [
+            (
+                "return { partial_md5_checksum = {} }",
+                "partial_md5_checksum",
+            ),
+            ("return { percent_finished = 'lots' }", "percent_finished"),
+            ("return { summary = 3 }", "summary"),
+        ] {
+            let err = parse_sidecar_bytes(chunk.as_bytes()).unwrap_err();
+            assert!(matches!(err, SidecarError::WrongType(n) if n == name));
+        }
+    }
+
+    #[test]
+    fn only_bounded_regular_files_are_read() {
+        let dir = std::env::temp_dir().join(format!("colophon-sidecar-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Sparse, so the oversized file costs no disk.
+        let huge = dir.join("huge.lua");
+        File::create(&huge)
+            .unwrap()
+            .set_len(MAX_BYTES as u64 * 64)
+            .unwrap();
+        assert!(matches!(
+            read_sidecar_file(&huge),
+            Err(SidecarError::Table(TableError::TooLarge))
+        ));
+        assert!(matches!(
+            read_sidecar_file(&dir),
+            Err(SidecarError::NotAFile)
+        ));
+        assert!(matches!(
+            read_sidecar_file(Path::new("/dev/zero")),
+            Err(SidecarError::NotAFile)
+        ));
+        assert!(matches!(
+            read_sidecar_file(&dir.join("absent.lua")),
+            Err(SidecarError::Io(_))
+        ));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// The gitignored real sidecars copied from the device; skips cleanly

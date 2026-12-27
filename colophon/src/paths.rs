@@ -29,11 +29,6 @@ pub fn sidecar_dir() -> PathBuf {
     app_data_dir().join("sidecars")
 }
 
-/// The cached sidecar path for a given book md5 (lowercased).
-pub fn sidecar_for(md5: &str) -> PathBuf {
-    sidecar_dir().join(format!("{}.lua", md5.to_lowercase()))
-}
-
 /// User-provided EPUBs, one per book, named by the book's md5, plus a
 /// `<md5>.origin` note of where each was attached from (the same shape
 /// as the sidecar cache; spec "User-provided book files (EPUB)"). The

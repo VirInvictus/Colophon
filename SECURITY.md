@@ -20,8 +20,10 @@ for them:
 - The database import path accepts any `*.db` a user picks; it is
   snapshotted (plain file copy), validated by fully loading the copy,
   and only then promoted. Everything opens `SQLITE_OPEN_READ_ONLY`.
-- The `.sdr` sidecar parser evaluates user-supplied Lua in a sandboxed
-  VM with the standard library disabled (`StdLib::NONE`), text chunks
-  only, UTF-8 repaired lossily.
+- The `.sdr` sidecar parser (`colophon-core/src/luatable.rs`) reads
+  KOReader's Lua tables as data and never evaluates them. It accepts
+  regular files only, up to 16 MiB, 64 levels of nesting, and 1,000,000
+  entries; anything else is refused, and refusal messages carry no file
+  content.
 - The app reads only file paths the user has explicitly given it; it
   never scans or discovers device files.

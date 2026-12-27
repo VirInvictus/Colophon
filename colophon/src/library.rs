@@ -36,6 +36,9 @@ pub struct LibraryEntry {
     /// User-declared status from the book's `.sdr` sidecar, when the user has
     /// provided one for this book; `None` otherwise.
     pub declared_status: Option<ReadStatus>,
+    /// Why this book's provided sidecar couldn't be read; `None` when it
+    /// was read, or when none was provided.
+    pub sidecar_error: Option<String>,
     /// Annotation position markers from the same sidecar (empty without one).
     pub annotations: Vec<Annotation>,
     /// Words in the book, from the EPUB the user has provided (spec.md
@@ -163,6 +166,7 @@ mod tests {
             view_pages: 0,
             last_page: Some(0),
             declared_status: None,
+            sidecar_error: None,
             annotations: Vec::new(),
             word_count: None,
         })

@@ -13,13 +13,15 @@
 //! - [`metrics`] — pure derived-metric functions implementing `spec.md`'s
 //!   normative definitions (sessions, streaks, coverage, capped totals,
 //!   speed, completion detection).
-//! - [`sidecar`] — reads KOReader's per-book `.sdr` sidecar (a Lua table)
-//!   for the user-declared finished status the stats DB doesn't carry.
+//! - [`sidecar`] — reads KOReader's per-book `.sdr` sidecar (a Lua table,
+//!   read as data and never run) for the user-declared finished status the
+//!   stats DB doesn't carry.
 //! - [`model`] — the plain types both share.
 //! - [`wordcount`] — EPUB word counts and the partial-MD5 file identity
 //!   for the user-provided library files (the word-count axis).
 
 pub mod db;
+mod luatable;
 pub mod metrics;
 pub mod model;
 pub mod sidecar;
@@ -30,4 +32,4 @@ pub use model::{
     Book, Completion, DayTotal, PageEvent, PageTotal, RescaledEvent, Session, SpeedPoint, Streak,
     Streaks,
 };
-pub use sidecar::{Annotation, AnnotationKind, ReadStatus, SidecarMeta};
+pub use sidecar::{Annotation, AnnotationKind, ReadStatus, SidecarError, SidecarMeta};

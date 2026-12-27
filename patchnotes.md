@@ -1,5 +1,33 @@
 # Patchnotes
 
+## v2.6.3 (2026-12-27): Read sidecars without running them
+
+A safety fix for the `.sdr` sidecars you give Colophon. None of your
+numbers change.
+
+- **Sidecars are read, never run (#12).** KOReader saves a sidecar as a
+  Lua table, and Colophon used to load it by running it in a sandboxed
+  Lua VM. The sandbox kept a file away from your disk and network, but
+  nothing limited its time or memory, so a damaged or hostile file could
+  hang the app or exhaust memory. A small parser now reads the table as
+  plain data and refuses anything else. It takes regular files up to
+  16 MiB, 64 levels of nesting, and 1,000,000 entries.
+- **A sidecar that can't be read says so.** It used to look exactly like
+  having no sidecar. The book's page now gives the reason, with the line
+  number where there is one, and offers to replace the file. When
+  auto-pull meets a bad sidecar on the device, the import message counts
+  it and Colophon keeps its last good copy. One bad file never affects
+  another book.
+- **Adding a sidecar no longer blocks the window.** The file is read in
+  the background, and the copy Colophon keeps is the exact data it
+  checked.
+- **One dependency fewer.** `mlua` and its bundled Lua build are gone.
+- **Release titles lose their stray `##`.** The release workflow now
+  strips the heading marker from the title on GitHub. The notes
+  themselves are still the tag's text, unchanged.
+- **Clippy is green again.** Rust 1.101 flags closures around simple
+  arithmetic; the two it found are gone, with no change in behavior.
+
 ## v2.6.2 (2026-11-17)
 
 A release-engineering fix, cutting its own proof: nothing in the app

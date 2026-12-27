@@ -90,6 +90,7 @@ pub fn load_snapshot(path: &Path, sidecar_dir: Option<&Path>) -> Result<LibraryS
             last_page,
             book,
             declared_status: None,
+            sidecar_error: None,
             annotations: Vec::new(),
             word_count: None,
         });
@@ -118,11 +119,17 @@ pub fn load_snapshot(path: &Path, sidecar_dir: Option<&Path>) -> Result<LibraryS
         for entry in &mut entries {
             if let Some(md5) = &entry.book.md5 {
                 let path = dir.join(format!("{}.lua", md5.to_lowercase()));
-                if path.exists()
-                    && let Ok(meta) = colophon_core::sidecar::parse_sidecar_file(&path)
-                {
-                    entry.declared_status = meta.status;
-                    entry.annotations = meta.annotations;
+                if !path.exists() {
+                    continue;
+                }
+                // One unreadable sidecar costs its own book the device's
+                // status and nothing else; the book page says so.
+                match colophon_core::sidecar::parse_sidecar_file(&path) {
+                    Ok(meta) => {
+                        entry.declared_status = meta.status;
+                        entry.annotations = meta.annotations;
+                    }
+                    Err(e) => entry.sidecar_error = Some(e.to_string()),
                 }
             }
         }
@@ -385,6 +392,55 @@ mod tests {
             !staging.exists(),
             "staging dir cleaned after a refused import"
         );
+
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_refused_sidecar_is_named_and_costs_no_other_book() {
+        let root = temp_dir("refused-sidecar");
+        let db = root.join("statistics.sqlite3");
+        let conn = rusqlite::Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE book (
+                 id integer PRIMARY KEY autoincrement,
+                 title text, authors text, notes integer, last_open integer,
+                 highlights integer, pages integer, series text, language text,
+                 md5 text, total_read_time integer, total_read_pages integer
+             );
+             CREATE TABLE page_stat_data (
+                 id_book integer,
+                 page integer NOT NULL DEFAULT 0,
+                 start_time integer NOT NULL DEFAULT 0,
+                 duration integer NOT NULL DEFAULT 0,
+                 total_pages integer NOT NULL DEFAULT 0
+             );
+             CREATE TABLE numbers (number INTEGER PRIMARY KEY);
+             INSERT INTO numbers VALUES (1), (2), (3);
+             INSERT INTO book (title, authors, pages, md5) VALUES
+                 ('Bad', 'A', 100, 'bad111'),
+                 ('Good', 'A', 100, 'good22'),
+                 ('Bare', 'A', 100, 'bare33');",
+        )
+        .unwrap();
+        drop(conn);
+
+        let sidecars = root.join("sidecars");
+        std::fs::create_dir_all(&sidecars).unwrap();
+        std::fs::write(sidecars.join("bad111.lua"), "while true do end").unwrap();
+        std::fs::write(
+            sidecars.join("good22.lua"),
+            "return { summary = { status = 'complete' } }",
+        )
+        .unwrap();
+
+        let snap = load_snapshot(&db, Some(&sidecars)).unwrap();
+        let entry = |title: &str| snap.entries.iter().find(|e| e.book.title == title).unwrap();
+        assert!(entry("Bad").sidecar_error.is_some());
+        assert_eq!(entry("Bad").declared_status, None);
+        assert!(entry("Good").is_finished());
+        assert_eq!(entry("Good").sidecar_error, None);
+        assert_eq!(entry("Bare").sidecar_error, None);
 
         std::fs::remove_dir_all(&root).ok();
     }

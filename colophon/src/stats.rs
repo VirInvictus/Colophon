@@ -1515,6 +1515,7 @@ mod tests {
             view_pages: 50,
             last_page: Some(50),
             declared_status: None,
+            sidecar_error: None,
             annotations: Vec::new(),
             word_count: None,
         })
@@ -2330,6 +2331,7 @@ mod tests {
             unique_pages: Some(0),
             book: entry(Vec::new()).book.clone(),
             declared_status: None,
+            sidecar_error: None,
             annotations: Vec::new(),
             word_count: None,
         });

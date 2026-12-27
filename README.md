@@ -16,7 +16,7 @@ the live file on your device.
   <img src="docs/screenshots/per-book.png" alt="Colophon's per-book view: reading stats table with the pace-through-the-book and reading-speed charts">
 </p>
 
-**Status:** v2.6.2. Ingestion, the app shell, the full widget catalogue,
+**Status:** v2.6.3. Ingestion, the app shell, the full widget catalogue,
 per-book sidecar reconciliation, eight themes, device auto-pull, and Meson +
 Flatpak packaging are all shipped. 2.0.0 replaced the GNOME design language
 with Colophon's own: libadwaita is gone, the look is flat, square, and
@@ -31,7 +31,8 @@ recap card a per-year view, and the overview an annotations section, and
 speak in words (words read, true WPM, book lengths). 2.6.1 is a
 dependency-security maintenance release: the SQLite bundled into the
 binary is patched, and the zip crate sits on its fixed 9.x line; nothing
-about the app itself changed. See `roadmap.md` for what remains deferred.
+about the app itself changed. 2.6.3 reads sidecars as plain data instead of
+running them as Lua, and tells you when one can't be read. See `roadmap.md` for what remains deferred.
 
 ## What you get
 
@@ -117,9 +118,9 @@ of printing: the technical record of how a book was actually read.
 
 ## Stack
 
-Rust 2024, plain GTK4 (no libadwaita since 2.0.0), `rusqlite` (read-only
-opens only), and `mlua` (a sandboxed Lua VM for the `.sdr` sidecars). Charts
-are hand-drawn on cairo, no charting crate; the window chrome comes from an
+Rust 2024, plain GTK4 (no libadwaita since 2.0.0), and `rusqlite` (read-only
+opens only). The `.sdr` sidecars are Lua tables, read by a small in-repo
+parser that never runs them. Charts are hand-drawn on cairo, no charting crate; the window chrome comes from an
 app-owned generated stylesheet, one definition per palette.
 
 Follow-system dark/light reads `org.freedesktop.portal.Settings` over D-Bus,

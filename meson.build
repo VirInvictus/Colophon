@@ -18,7 +18,7 @@
 project(
   'colophon',
   'rust',
-  version: '2.6.2',
+  version: '2.6.3',
   meson_version: '>= 0.59.0',
   license: 'MIT',
 )

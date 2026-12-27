@@ -123,11 +123,20 @@ device and with each other. Rationale and citations: `RESEARCH.md` §4-§6.
 - **`.sdr` sidecars, per book**: the user adds a book's `metadata.*.lua`
   sidecar from that book's own page. Colophon checks its
   `partial_md5_checksum` matches the book (rejecting another book's file),
-  copies it into its own cache (`<data>/sidecars/<book-md5>.lua`), and parses
-  it in a sandboxed Lua VM (no stdlib, text chunks only, UTF-8 repaired
-  lossily). On load each book looks up its own cached sidecar by md5; a book
-  with none keeps the inferred stats. The cache is app-owned and the sidecar
-  is only ever read.
+  and copies the checked bytes into its own cache
+  (`<data>/sidecars/<book-md5>.lua`). On load each book looks up its own
+  cached sidecar by md5; a book with none keeps the inferred stats. The
+  cache is app-owned and the sidecar is only ever read.
+- **Sidecar parsing**: a sidecar is untrusted input, so it is read as data
+  and never run. The parser accepts the Lua table literals KOReader writes
+  (text, numbers, booleans, `nil`, nested tables, comments) and refuses
+  everything else, including any call, operator, or statement. It reads
+  regular files only, up to 16 MiB, 64 levels of nesting, and 1,000,000
+  entries. Invalid UTF-8 is repaired lossily.
+- **Refused sidecar**: a cached sidecar that can't be read is not the same
+  as having none. The book keeps the inferred stats, its page names the
+  reason and offers to replace the file, and every other book loads
+  normally. The reason never quotes the file.
 - **Per-book progress display**: a positional span bar drawing the
   read-span coverage on the `[0, 1]` page axis (read regions filled,
   unlogged gaps empty) with a marker at the furthest position, plus the
@@ -479,8 +488,9 @@ Behaviour:
   never clobber the good snapshot. The usual import toast reports it.
 - **Attached sidecars ride along**: before the re-import, each cached
   sidecar with a readable origin is re-copied, re-verified by the same
-  md5 join used at attach time. A failed or missing origin is skipped
-  silently and the cache keeps its last good copy.
+  md5 join used at attach time. A missing or mismatched origin is skipped
+  silently; one that is there but can't be parsed is counted in the import
+  toast. Either way the cache keeps its last good copy.
 - Everything stays read-only toward the device: Colophon copies, never
   opens in place, never writes to a device path.
 - Mount detection watches the kernel mount table (`gio`'s Unix mount

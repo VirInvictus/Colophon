@@ -22,8 +22,8 @@ jobs:
     timeout-minutes: 45
     # Colophon requires gtk4 >= 4.16 (v4_16); Ubuntu runners ship 4.14, so
     # the build aborts in gdk4-sys. Fedora carries a new-enough GTK.
-    # rusqlite is bundled and mlua vendored, so both compile their C from
-    # source and need only a toolchain, not the system -devel packages.
+    # rusqlite is bundled, so it compiles its C from source and needs only
+    # a toolchain, not the system -devel package.
     # Version-pinned on purpose: fedora:latest floats every Fedora release
     # under a GTK-version-sensitive build. Bump the pin deliberately.
     container: fedora:44
@@ -63,7 +63,7 @@ jobs:
 
       # EmbarkStudios/cargo-deny-action v2 (the cargo-deny authors' own
       # action): RustSec advisories against every locked crate, including
-      # the bundled sqlite and vendored lua. Advisories only; see deny.toml.
+      # the bundled sqlite. Advisories only; see deny.toml.
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa
         with:
           command: check advisories

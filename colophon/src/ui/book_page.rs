@@ -200,8 +200,20 @@ impl BookPage {
             };
             add("Status", label.to_string(), Some("from your device".into()));
         } else if let Some(md5) = book.md5.clone() {
+            let (title, subtitle, label) = match &entry.sidecar_error {
+                Some(reason) => (
+                    "Sidecar couldn't be read",
+                    reason.as_str(),
+                    "Replace file\u{2026}",
+                ),
+                None => (
+                    "Add reading status",
+                    "Give Colophon this book's .sdr sidecar to use the device's own finished status",
+                    "Add file\u{2026}",
+                ),
+            };
             let button = gtk::Button::builder()
-                .label("Add file\u{2026}")
+                .label(label)
                 .valign(gtk::Align::Center)
                 .css_classes(["flat"])
                 .build();
@@ -210,11 +222,8 @@ impl BookPage {
                 self,
                 move |_| page.pick_sidecar(&md5)
             ));
-            imp.rows.append(&rows::row(
-                "Add reading status",
-                Some("Give Colophon this book's .sdr sidecar to use the device's own finished status"),
-                Some(button.upcast_ref()),
-            ));
+            imp.rows
+                .append(&rows::row(title, Some(subtitle), Some(button.upcast_ref())));
         }
 
         add(

@@ -674,6 +674,10 @@ sidecars)" has a clear answer, converged across three tools:
 
 ### 7.2 Sidecar parsing hardening (when Colophon takes the `mlua` dep)
 
+> Superseded in v2.6.3 (issue #12): a sandboxed VM still runs whatever the
+> file says, without bounds. Colophon now parses the table literals itself
+> and `mlua` is gone. The notes below stay as the research record.
+
 KoShelf's parser is the reference for doing this safely:
 
 - Sandbox: `Lua::new_with(StdLib::NONE, ...)` (no `os`/`io`/`require`, so a

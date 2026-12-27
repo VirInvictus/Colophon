@@ -306,11 +306,15 @@ impl ColophonWindow {
             if !readable {
                 return;
             }
-            let refreshed = gio::spawn_blocking(move || {
-                autopull::refresh_sidecars(&sidecar_dir) + autopull::refresh_epubs(&epub_dir)
+            let (sidecars, epubs) = gio::spawn_blocking(move || {
+                (
+                    autopull::refresh_sidecars(&sidecar_dir),
+                    autopull::refresh_epubs(&epub_dir),
+                )
             })
             .await
-            .unwrap_or(0);
+            .unwrap_or_default();
+            let refreshed = sidecars.refreshed + epubs;
             let Some(window) = weak.upgrade() else { return };
             if refreshed > 0 {
                 window.show_toast(&format!(
@@ -318,7 +322,7 @@ impl ColophonWindow {
                     if refreshed == 1 { "" } else { "s" }
                 ));
             }
-            window.start_import(source);
+            window.start_import(source, sidecars.rejected);
         });
     }
 
@@ -351,7 +355,7 @@ impl ColophonWindow {
             let Some(window) = weak.upgrade() else { return };
             match result {
                 Ok(file) => match file.path() {
-                    Some(path) => window.start_import(path),
+                    Some(path) => window.start_import(path, 0),
                     None => window.show_toast("Only local files are supported"),
                 },
                 Err(err) if err.matches(gtk::DialogError::Dismissed) => {}
@@ -373,10 +377,13 @@ impl ColophonWindow {
             ));
             return;
         }
-        self.start_import(source);
+        self.start_import(source, 0);
     }
 
-    fn start_import(&self, source: PathBuf) {
+    /// `rejected_sidecars` is how many sidecars the refresh just before this
+    /// import refused. The import's own toast carries it, since that one
+    /// replaces any toast still showing.
+    fn start_import(&self, source: PathBuf, rejected_sidecars: usize) {
         if self.imp().loading.get() {
             return;
         }
@@ -414,7 +421,12 @@ impl ColophonWindow {
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_else(|| source.display().to_string());
                     window.apply_snapshot(snap);
-                    window.show_toast(&format!("Imported {count} books from {name}"));
+                    let rejected = match rejected_sidecars {
+                        0 => String::new(),
+                        1 => "; 1 sidecar couldn't be read".into(),
+                        n => format!("; {n} sidecars couldn't be read"),
+                    };
+                    window.show_toast(&format!("Imported {count} books from {name}{rejected}"));
                 }
                 Ok(Err(err)) => {
                     if window.imp().entries.borrow().is_empty() {
@@ -487,37 +499,27 @@ impl ColophonWindow {
     /// it into the app's own cache, remembers where it came from (so
     /// auto-pull can keep it fresh), and reloads so the declared status
     /// appears. Rejects a file that belongs to a different book. Any
-    /// problem is a toast, never a crash.
+    /// problem is a toast, never a crash. The file can be large, or sit on
+    /// a hung mount, so the work stays off the main thread.
     pub fn add_sidecar_for(&self, md5: &str, source: &std::path::Path) {
-        let meta = match colophon_core::sidecar::parse_sidecar_file(source) {
-            Ok(m) => m,
-            Err(e) => {
-                self.show_toast(&format!("Couldn't read that sidecar: {e:#}"));
-                return;
+        let md5 = md5.to_string();
+        let source = source.to_path_buf();
+        let weak = self.downgrade();
+        glib::spawn_future_local(async move {
+            let attached = gio::spawn_blocking(move || {
+                autopull::attach_sidecar(&paths::sidecar_dir(), &md5, &source)
+            })
+            .await
+            .unwrap_or_else(|_| Err("Couldn't read that sidecar".into()));
+            let Some(window) = weak.upgrade() else { return };
+            match attached {
+                Ok(()) => {
+                    window.show_toast("Sidecar added");
+                    window.startup_load();
+                }
+                Err(message) => window.show_toast(&message),
             }
-        };
-        // Guard against picking the wrong book's file (when it carries an md5
-        // to check against; some document types don't).
-        if let Some(file_md5) = &meta.partial_md5
-            && !file_md5.eq_ignore_ascii_case(md5)
-        {
-            self.show_toast("That sidecar belongs to a different book");
-            return;
-        }
-        let dest = paths::sidecar_for(md5);
-        let saved = dest
-            .parent()
-            .map(std::fs::create_dir_all)
-            .unwrap_or(Ok(()))
-            .and_then(|_| std::fs::copy(source, &dest).map(|_| ()));
-        match saved {
-            Ok(()) => {
-                autopull::remember_origin(&paths::sidecar_dir(), md5, source);
-                self.show_toast("Sidecar added");
-                self.startup_load();
-            }
-            Err(e) => self.show_toast(&format!("Couldn't save the sidecar: {e}")),
-        }
+        });
     }
 
     /// Takes a user-provided EPUB for the book with `md5`: verifies it
