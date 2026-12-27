@@ -940,3 +940,8 @@ Slop-reader: no AI-slop in substance anywhere (patchnotes among the best release
       ran each sidecar with no time or memory limit. `luatable.rs` parses
       KOReader's table literals as data under fixed limits, `mlua` is gone,
       and a refused sidecar is named on the book's page.
+- [x] **#13, annotations kept without a known position (v2.7.0).** A missing
+      page count or page used to drop the annotation, and one malformed row
+      refused the whole sidecar. Content and position are now separate, and
+      the overview's list shows notes beside excerpts, as the spec always
+      said.

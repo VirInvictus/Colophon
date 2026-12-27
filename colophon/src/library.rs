@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use colophon_core::sidecar::{Annotation, ReadStatus};
+use colophon_core::sidecar::{Annotation, AnnotationGaps, ReadStatus};
 use colophon_core::{Book, PageEvent, PageTotal, metrics};
 
 use crate::stats::FINISHED_THRESHOLD;
@@ -39,8 +39,10 @@ pub struct LibraryEntry {
     /// Why this book's provided sidecar couldn't be read; `None` when it
     /// was read, or when none was provided.
     pub sidecar_error: Option<String>,
-    /// Annotation position markers from the same sidecar (empty without one).
+    /// Annotations from the same sidecar (empty without one).
     pub annotations: Vec<Annotation>,
+    /// What that sidecar's annotation list held that couldn't be read.
+    pub annotation_gaps: AnnotationGaps,
     /// Words in the book, from the EPUB the user has provided (spec.md
     /// "Words in book"); `None` without one, which hides every
     /// word-count stat for the book.
@@ -168,6 +170,7 @@ mod tests {
             declared_status: None,
             sidecar_error: None,
             annotations: Vec::new(),
+            annotation_gaps: Default::default(),
             word_count: None,
         })
     }

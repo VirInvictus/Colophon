@@ -16,7 +16,7 @@ the live file on your device.
   <img src="docs/screenshots/per-book.png" alt="Colophon's per-book view: reading stats table with the pace-through-the-book and reading-speed charts">
 </p>
 
-**Status:** v2.6.3. Ingestion, the app shell, the full widget catalogue,
+**Status:** v2.7.0. Ingestion, the app shell, the full widget catalogue,
 per-book sidecar reconciliation, eight themes, device auto-pull, and Meson +
 Flatpak packaging are all shipped. 2.0.0 replaced the GNOME design language
 with Colophon's own: libadwaita is gone, the look is flat, square, and
@@ -32,7 +32,8 @@ speak in words (words read, true WPM, book lengths). 2.6.1 is a
 dependency-security maintenance release: the SQLite bundled into the
 binary is patched, and the zip crate sits on its fixed 9.x line; nothing
 about the app itself changed. 2.6.3 reads sidecars as plain data instead of
-running them as Lua, and tells you when one can't be read. See `roadmap.md` for what remains deferred.
+running them as Lua, and tells you when one can't be read. 2.7.0 lists every
+annotation a sidecar holds, including those with no known location. See `roadmap.md` for what remains deferred.
 
 ## What you get
 

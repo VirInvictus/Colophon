@@ -1,5 +1,29 @@
 # Patchnotes
 
+## v2.7.0 (2026-12-27): Keep every captured note and highlight
+
+Colophon was quietly leaving out some of the annotations in your
+sidecars. Nothing on your device was ever changed or lost; they just
+weren't shown.
+
+- **Annotations no longer need a page number to appear (#13).** If a
+  sidecar didn't record the book's page count, all of its highlights,
+  notes, and bookmarks were skipped. If one entry had no page, that entry
+  was. They are now listed after the others, marked "location unknown".
+- **Markers show only real places.** An entry whose page falls outside
+  the book used to be drawn at the very start or end of the activity
+  strip. It now gets no marker, and the list says its location is
+  unknown.
+- **One damaged entry costs only itself.** It used to make Colophon
+  refuse the whole sidecar, finished status included. Now the rest is
+  read, and the book's page says how many entries couldn't be.
+- **The overview's annotation list shows your notes.** When an entry had
+  both an excerpt and a note, only the excerpt was listed. Entries there
+  now look the same as on the book's page, with the full text of both.
+- **KOReader's own details are kept as recorded.** Colophon now reads
+  each annotation's exact anchors, capture time, and printed page label.
+  Nothing displays them yet.
+
 ## v2.6.3 (2026-12-27): Read sidecars without running them
 
 A safety fix for the `.sdr` sidecars you give Colophon. None of your

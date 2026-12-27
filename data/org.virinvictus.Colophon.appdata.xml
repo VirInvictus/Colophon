@@ -32,6 +32,11 @@
   </developer>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.7.0" date="2026-12-27">
+      <description translate="no">
+        <p>Highlights, notes, and bookmarks now show up even when their sidecar doesn't say how far through the book they are, listed last as "location unknown". One damaged entry no longer hides the rest, and the overview's annotation list shows your notes alongside the excerpts.</p>
+      </description>
+    </release>
     <release version="2.6.3" date="2026-12-27">
       <description translate="no">
         <p>A safety fix: a KOReader sidecar is now read as data and never run as Lua code, with fixed limits on its size. A sidecar that can't be read is named on the book's page instead of looking like none was provided.</p>

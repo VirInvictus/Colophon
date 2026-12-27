@@ -94,6 +94,33 @@ pub fn month_abbr(month: u32) -> &'static str {
     ][(month as usize) - 1]
 }
 
+/// Where an annotation sits, as a percent of the book.
+pub fn annotation_place(position: Option<f64>) -> String {
+    position.map_or_else(
+        || "location unknown".into(),
+        |p| format!("{:.0}%", p * 100.0),
+    )
+}
+
+/// What a sidecar's annotation list held that couldn't be read, in one
+/// line, or `None` when all of it was.
+pub fn annotation_gaps(gaps: &colophon_core::sidecar::AnnotationGaps) -> Option<String> {
+    if gaps.unreadable_list {
+        return Some("This sidecar's annotations couldn't be read".into());
+    }
+    let count = |n: usize| match n {
+        1 => "1 annotation".to_string(),
+        n => format!("{n} annotations"),
+    };
+    let rejected =
+        (gaps.rejected > 0).then(|| format!("{} couldn't be read", count(gaps.rejected)));
+    let partial = (gaps.partial > 0).then(|| format!("{} only partly read", count(gaps.partial)));
+    match (rejected, partial) {
+        (Some(r), Some(p)) => Some(format!("{r}, {p}")),
+        (r, p) => r.or(p),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,5 +181,32 @@ mod tests {
         assert_eq!(relative_date(ts(2026, 6, 15, 12), now()), "2 weeks ago");
         assert_eq!(relative_date(ts(2026, 4, 1, 12), now()), "3 months ago");
         assert_eq!(relative_date(ts(2024, 11, 20, 12), now()), "Nov 2024");
+    }
+
+    #[test]
+    fn annotation_place_never_invents_a_percent() {
+        assert_eq!(annotation_place(Some(0.354)), "35%");
+        assert_eq!(annotation_place(None), "location unknown");
+    }
+
+    #[test]
+    fn annotation_gaps_read_as_one_line() {
+        let line = |rejected, partial, unreadable_list| {
+            annotation_gaps(&colophon_core::sidecar::AnnotationGaps {
+                partial,
+                rejected,
+                unreadable_list,
+            })
+        };
+        assert_eq!(line(0, 0, false), None);
+        assert_eq!(
+            line(1, 0, false).as_deref(),
+            Some("1 annotation couldn't be read")
+        );
+        assert_eq!(
+            line(2, 1, false).as_deref(),
+            Some("2 annotations couldn't be read, 1 annotation only partly read")
+        );
+        assert!(line(0, 0, true).is_some());
     }
 }

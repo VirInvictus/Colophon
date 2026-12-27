@@ -13,7 +13,7 @@ it exists: every KOReader stats tool Brandon has found is a web dashboard or
 a self-hosted Docker instance, and he doesn't want that. See `README.md` and
 `spec.md`.
 
-## Where this stands right now (prose written 2026-07-16 at v2.1.0; current release v2.6.3)
+## Where this stands right now (prose written 2026-07-16 at v2.1.0; current release v2.7.0)
 
 **Shipped 2.1.** Phases 0 through 4.6 plus Phase 7 (device auto-pull,
 v1.1.0) and Phase 6 (the de-adwaita migration, v2.0.0) are complete. Two
@@ -56,6 +56,10 @@ repaired in place from their tag messages, 2026-11-17).
 **v2.6.3** (2026-12-27) replaced the `mlua` VM with a passive parser
 (issue #12): `luatable.rs` reads KOReader's table literals under fixed
 limits and never runs them. Don't bring a Lua VM back for this.
+**v2.7.0** (2026-12-27) split annotation content from position (issue
+#13): `Annotation::position` is optional, only placed entries get a
+marker, and a malformed row costs only itself (`AnnotationGaps` counts
+what was lost).
 
 Phase 6f opened later for packaging: the Flatpak moved to the GNOME 50
 runtime and the build was verified for real (2026-07-23), and the cargo

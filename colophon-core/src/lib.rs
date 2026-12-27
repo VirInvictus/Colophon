@@ -32,4 +32,6 @@ pub use model::{
     Book, Completion, DayTotal, PageEvent, PageTotal, RescaledEvent, Session, SpeedPoint, Streak,
     Streaks,
 };
-pub use sidecar::{Annotation, AnnotationKind, ReadStatus, SidecarError, SidecarMeta};
+pub use sidecar::{
+    Anchor, Annotation, AnnotationGaps, AnnotationKind, ReadStatus, SidecarError, SidecarMeta,
+};

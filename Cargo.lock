@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "colophon"
-version = "2.6.3"
+version = "2.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "colophon-core"
-version = "2.6.3"
+version = "2.7.0"
 dependencies = [
  "anyhow",
  "chrono",

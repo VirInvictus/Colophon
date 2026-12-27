@@ -92,6 +92,7 @@ pub fn load_snapshot(path: &Path, sidecar_dir: Option<&Path>) -> Result<LibraryS
             declared_status: None,
             sidecar_error: None,
             annotations: Vec::new(),
+            annotation_gaps: Default::default(),
             word_count: None,
         });
     }
@@ -128,6 +129,7 @@ pub fn load_snapshot(path: &Path, sidecar_dir: Option<&Path>) -> Result<LibraryS
                     Ok(meta) => {
                         entry.declared_status = meta.status;
                         entry.annotations = meta.annotations;
+                        entry.annotation_gaps = meta.annotation_gaps;
                     }
                     Err(e) => entry.sidecar_error = Some(e.to_string()),
                 }

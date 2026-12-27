@@ -736,28 +736,13 @@ impl OverviewPage {
             let book_row = rows::value_row(
                 &group.book_title,
                 &format!("{} annotations", group.entries.len()),
-                None,
+                crate::fmt::annotation_gaps(&group.gaps).as_deref(),
             );
             book_row.set_activatable(true);
             imp.annotation_rows.append(&book_row);
             for a in &group.entries {
                 ids.push(group.book_id);
-                let kind = match a.kind {
-                    colophon_core::sidecar::AnnotationKind::Highlight => "Highlight",
-                    colophon_core::sidecar::AnnotationKind::Note => "Note",
-                    colophon_core::sidecar::AnnotationKind::Bookmark => "Bookmark",
-                };
-                let entry_row = rows::row(
-                    kind,
-                    Some(&format!(
-                        "{}% \u{b7} {}",
-                        (a.position * 100.0).round(),
-                        a.text.as_deref().or(a.note.as_deref()).unwrap_or("")
-                    )),
-                    None,
-                );
-                entry_row.set_activatable(true);
-                imp.annotation_rows.append(&entry_row);
+                imp.annotation_rows.append(&rows::annotation_row(a, true));
             }
         }
     }

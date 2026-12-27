@@ -1257,10 +1257,6 @@ pub struct Momentum {
     pub detail: String,
 }
 
-/// Browser order for a book's sidecar annotations (spec.md "Annotation
-/// browser"): book order by rescaled position, ties broken by the
-/// sidecar's own page. KOReader stores annotations in creation order, so
-/// the sort is load-bearing, not cosmetic.
 /// One book's annotations as the cross-book browser shows them (spec.md
 /// "Annotation browser (cross-book)"): the group is the book, the entries
 /// are that book's annotations in book order.
@@ -1269,6 +1265,7 @@ pub struct CrossBookAnnotationGroup {
     pub book_id: i64,
     pub book_title: String,
     pub entries: Vec<colophon_core::sidecar::Annotation>,
+    pub gaps: colophon_core::sidecar::AnnotationGaps,
 }
 
 /// Every annotation from every provided sidecar, grouped by book in
@@ -1282,18 +1279,25 @@ pub fn annotations_across_books(entries: &[Rc<LibraryEntry>]) -> Vec<CrossBookAn
             book_id: e.book.id,
             book_title: crate::library::display_title(&e.book).to_string(),
             entries: annotations_in_book_order(&e.annotations),
+            gaps: e.annotation_gaps,
         })
         .collect()
 }
 
+/// Browser order for a book's sidecar annotations (spec.md "Annotation
+/// browser"): book order by rescaled position, ties broken by the
+/// sidecar's own page. Annotations with no known position follow, in the
+/// sidecar's own order.
 pub fn annotations_in_book_order(
     annotations: &[colophon_core::sidecar::Annotation],
 ) -> Vec<colophon_core::sidecar::Annotation> {
+    use std::cmp::Ordering;
     let mut out = annotations.to_vec();
-    out.sort_by(|a, b| {
-        a.position
-            .total_cmp(&b.position)
-            .then_with(|| a.pageno.cmp(&b.pageno))
+    out.sort_by(|a, b| match (a.position, b.position) {
+        (Some(x), Some(y)) => x.total_cmp(&y).then_with(|| a.pageno.cmp(&b.pageno)),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
     });
     out
 }
@@ -1517,6 +1521,7 @@ mod tests {
             declared_status: None,
             sidecar_error: None,
             annotations: Vec::new(),
+            annotation_gaps: Default::default(),
             word_count: None,
         })
     }
@@ -1778,15 +1783,58 @@ mod tests {
         assert_eq!(base_midnight.daily.len(), 2);
     }
 
+    fn annotation(
+        kind: colophon_core::sidecar::AnnotationKind,
+    ) -> colophon_core::sidecar::Annotation {
+        colophon_core::sidecar::Annotation {
+            kind,
+            position: None,
+            pageno: None,
+            page_label: None,
+            text: None,
+            note: None,
+            datetime: None,
+            start: None,
+            end: None,
+        }
+    }
+
+    #[test]
+    fn unplaced_annotations_follow_in_their_own_order() {
+        use colophon_core::sidecar::{Annotation, AnnotationKind};
+        let mk = |text: &str, position: Option<f64>, pageno: Option<i64>| Annotation {
+            position,
+            pageno,
+            text: Some(text.into()),
+            ..annotation(AnnotationKind::Highlight)
+        };
+        let ordered = annotations_in_book_order(&[
+            mk("z, page out of range", None, Some(900)),
+            mk("late", Some(0.9), Some(90)),
+            mk("a, no page", None, None),
+            mk("early", Some(0.1), Some(10)),
+            mk("m, page only", None, Some(3)),
+        ]);
+        let texts: Vec<_> = ordered.iter().filter_map(|a| a.text.as_deref()).collect();
+        assert_eq!(
+            texts,
+            [
+                "early",
+                "late",
+                "z, page out of range",
+                "a, no page",
+                "m, page only"
+            ]
+        );
+    }
+
     #[test]
     fn annotations_list_in_book_order_not_creation_order() {
         use colophon_core::sidecar::{Annotation, AnnotationKind};
         let mk = |position: f64, pageno: i64, kind: AnnotationKind| Annotation {
-            kind,
-            position,
-            pageno,
-            text: None,
-            note: None,
+            position: Some(position),
+            pageno: Some(pageno),
+            ..annotation(kind)
         };
         // The sidecar stores creation order: a bookmark added late sits
         // behind pages of later highlights.
@@ -1796,7 +1844,7 @@ mod tests {
             mk(0.4, 80, AnnotationKind::Note),
         ];
         let ordered = annotations_in_book_order(&annos);
-        let positions: Vec<f64> = ordered.iter().map(|a| a.position).collect();
+        let positions: Vec<_> = ordered.iter().filter_map(|a| a.position).collect();
         assert_eq!(positions, vec![0.2, 0.4, 0.6]);
         assert_eq!(ordered[0].kind, AnnotationKind::Bookmark);
         // No annotations: nothing to list, the section stays hidden.
@@ -2181,14 +2229,12 @@ mod tests {
     fn annotations_group_by_book_in_library_order() {
         use colophon_core::sidecar::Annotation;
         let ann = |position: f64| Annotation {
-            kind: colophon_core::sidecar::AnnotationKind::Highlight,
-            position,
-            pageno: 1,
-            text: None,
-            note: None,
+            position: Some(position),
+            pageno: Some(1),
+            ..annotation(colophon_core::sidecar::AnnotationKind::Highlight)
         };
         let mk = |id: i64, title: &str, mut anns: Vec<Annotation>| {
-            anns.sort_by(|a, b| a.position.total_cmp(&b.position));
+            anns.sort_by(|a, b| a.position.partial_cmp(&b.position).unwrap());
             let mut e = entry(Vec::new());
             let book = Rc::get_mut(&mut e).unwrap();
             book.book.id = id;
@@ -2333,6 +2379,7 @@ mod tests {
             declared_status: None,
             sidecar_error: None,
             annotations: Vec::new(),
+            annotation_gaps: Default::default(),
             word_count: None,
         });
         let d = book_detail(&e, &Utc, DayStart::MIDNIGHT, date("2026-07-03"));
