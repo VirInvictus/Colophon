@@ -150,6 +150,10 @@ libadwaita) with a read-only host sandbox. Crate dependencies are vendored
 changing dependencies, regenerate it with
 `uv run scripts/flatpak-cargo-generator.py Cargo.lock -o generated-sources.json`.
 
+## On the site
+
+The [Colophon entry](https://virinvictus.github.io/codex/colophon/) in the Vir Invictus software catalogue.
+
 ## License
 
 MIT. See `LICENSE`.
