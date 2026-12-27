@@ -121,7 +121,7 @@ pub fn capped_seconds(pairs: impl IntoIterator<Item = (i64, i64)>, max_sec: i64)
 /// KOReader's `avg_time` (seconds per page, from capped totals); feeds its
 /// time-left and finish-date estimates.
 pub fn avg_seconds_per_page(capped_seconds: i64, distinct_pages: i64) -> Option<f64> {
-    (distinct_pages > 0).then(|| capped_seconds as f64 / distinct_pages as f64)
+    (distinct_pages > 0).then_some(capped_seconds as f64 / distinct_pages as f64)
 }
 
 #[cfg(test)]

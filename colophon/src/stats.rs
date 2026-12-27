@@ -352,7 +352,7 @@ impl Recap {
     /// Finished share of started works in `[0, 1]`, or `None` before any
     /// book has been started (spec.md "Completion rate").
     pub fn completion_rate(&self) -> Option<f64> {
-        (self.books_started > 0).then(|| self.books_finished as f64 / self.books_started as f64)
+        (self.books_started > 0).then_some(self.books_finished as f64 / self.books_started as f64)
     }
 }
 

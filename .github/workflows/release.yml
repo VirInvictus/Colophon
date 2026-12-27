@@ -55,5 +55,7 @@ jobs:
           # newline; drop that one byte so the body is byte-identical to
           # the annotated message (`git cat-file tag "$TAG"`).
           git for-each-ref "refs/tags/$TAG" --format='%(contents)' | head -c -1 > /tmp/release-notes.md
-          TITLE="$(head -1 /tmp/release-notes.md)"
+          # The display title is the entry's heading without its markdown
+          # marker; the body keeps the heading as written.
+          TITLE="$(head -1 /tmp/release-notes.md | sed 's/^#* *//')"
           gh release create "$TAG" --notes-file /tmp/release-notes.md --title "$TITLE"
