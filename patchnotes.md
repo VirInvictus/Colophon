@@ -1,5 +1,16 @@
 # Patchnotes
 
+## v2.7.1 (2026-12-31): Refresh CI and GTK dependencies
+
+A maintenance release with no change to reading data or app features.
+
+- Refresh the pinned `dtolnay/rust-toolchain` action to `d915a31` (#14).
+  The action still installs the stable toolchain with rustfmt and clippy.
+- Replace GTK's yanked transitive `field-offset` 0.3.6 with 0.3.8.
+  The Cargo advisory gate remains strict; the regenerated Flatpak cargo
+  sources match the lockfile, including the removed build dependencies.
+- Thanks to Dependabot for the CI update.
+
 ## v2.7.0 (2026-12-27): Keep every captured note and highlight
 
 Colophon was quietly leaving out some of the annotations in your

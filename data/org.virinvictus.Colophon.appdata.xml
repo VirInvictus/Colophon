@@ -32,6 +32,11 @@
   </developer>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.7.1" date="2026-12-31">
+      <description translate="no">
+        <p>Maintenance: refresh the pinned CI action and replace a yanked GTK dependency, keeping Flatpak sources in sync. No reading statistics or app features change.</p>
+      </description>
+    </release>
     <release version="2.7.0" date="2026-12-27">
       <description translate="no">
         <p>Highlights, notes, and bookmarks now show up even when their sidecar doesn't say how far through the book they are, listed last as "location unknown". One damaged entry no longer hides the rest, and the overview's annotation list shows your notes alongside the excerpts.</p>
