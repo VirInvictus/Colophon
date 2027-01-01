@@ -13,7 +13,7 @@ it exists: every KOReader stats tool Brandon has found is a web dashboard or
 a self-hosted Docker instance, and he doesn't want that. See `README.md` and
 `spec.md`.
 
-## Where this stands right now (prose written 2026-07-16 at v2.1.0; current release v2.7.0)
+## Where this stands right now (prose written 2026-07-16 at v2.1.0; current release v2.7.1)
 
 **Shipped 2.1.** Phases 0 through 4.6 plus Phase 7 (device auto-pull,
 v1.1.0) and Phase 6 (the de-adwaita migration, v2.0.0) are complete. Two
@@ -60,6 +60,9 @@ limits and never runs them. Don't bring a Lua VM back for this.
 #13): `Annotation::position` is optional, only placed entries get a
 marker, and a malformed row costs only itself (`AnnotationGaps` counts
 what was lost).
+**v2.7.1** (2026-12-31) refreshes the pinned Rust toolchain action
+and replaces yanked field-offset 0.3.6 with 0.3.8, retaining the
+RustSec gate and synchronizing the Flatpak vendor sources (#14).
 
 Phase 6f opened later for packaging: the Flatpak moved to the GNOME 50
 runtime and the build was verified for real (2026-07-23), and the cargo

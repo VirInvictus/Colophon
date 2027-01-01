@@ -945,3 +945,9 @@ Slop-reader: no AI-slop in substance anywhere (patchnotes among the best release
       refused the whole sidecar. Content and position are now separate, and
       the overview's list shows notes beside excerpts, as the spec always
       said.
+
+### Maintenance 2026-12-31
+
+- [x] **#14 (v2.7.1).** Refresh the pinned Rust action and replace the
+      yanked GTK transitive dependency; the advisory gate remains strict.
+      Synchronize Flatpak cargo sources.
