@@ -9,7 +9,10 @@ timing, per-book totals, whole session histories. The existing ways to look
 at that data are web dashboards and self-hosted Docker services. Colophon is
 neither. It is a local desktop app that reads a copy of your KOReader
 statistics database and turns it into a wide set of attractive, varied
-graphs and widgets. No server, no account, no cloud, and it never touches
+graphs and widgets, including session analytics, streaks, reading-speed and
+word-count measurements when the EPUB is provided, and per-book highlights,
+notes and bookmarks from supplied sidecars. Optional device auto-pull keeps
+the imported copy current. No server, no account, no cloud, and it never touches
 the live file on your device.
 
 <p align="center">
